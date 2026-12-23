@@ -173,8 +173,13 @@ def _parse_coordinate_str(coord_str: str) -> list[int] | None:
 # System prompt: matches OSWorld's system message
 USE_SYSTEM_PROMPT = "You are a helpful assistant."
 
-# Action space: matches OSWorld's UITARS_CALL_USR_ACTION_SPACE
-UITARS_CALL_USR_ACTION_SPACE = """
+# Action space: matches OSWorld's UITARS_NORMAL_ACTION_SPACE verbatim (the same
+# block ui_tars_15_v1 advertises). Its ``finished(content='xxx')`` is the
+# grammar's only answer channel — it lowers to canonical ``response`` — so a
+# task scored on the answer (e.g. WebVoyager) is reachable at all. OSWorld's
+# ``UITARS_CALL_USR_ACTION_SPACE`` variant, with a content-less ``finished()``,
+# left this family no way to answer.
+UITARS_NORMAL_ACTION_SPACE = """
 click(start_box='<|box_start|>(x1,y1)<|box_end|>')
 left_double(start_box='<|box_start|>(x1,y1)<|box_end|>')
 right_single(start_box='<|box_start|>(x1,y1)<|box_end|>')
@@ -183,7 +188,7 @@ hotkey(key='')
 type(content='') #If you want to submit your input, use "\\n" at the end of `content`.
 scroll(start_box='<|box_start|>(x1,y1)<|box_end|>', direction='down or up or right or left')
 wait() #Sleep for 5s and take a screenshot to check for any changes.
-finished()
+finished(content='xxx') # Use escape characters \\', \\", and \\n in content part to ensure we can parse the content in normal python string format.
 call_user() # Submit the task and call the user when the task is unsolvable, or when you need the user's help.
 """
 
@@ -237,7 +242,7 @@ class UITarsBaseAdapter(BaseAgentAdapter):
 
     Matches the OSWorld uitars_agent.py data flow:
     - System: "You are a helpful assistant."
-    - User: UITARS_USR_PROMPT_THOUGHT (with UITARS_CALL_USR_ACTION_SPACE)
+    - User: UITARS_USR_PROMPT_THOUGHT (with UITARS_NORMAL_ACTION_SPACE)
     - History: alternating user(image) + assistant(text) messages
     - Current: user(image)
 
@@ -245,7 +250,7 @@ class UITarsBaseAdapter(BaseAgentAdapter):
 
     system_prompt: str | None = None
     user_prompt_template: str | None = None
-    action_space_text: str = UITARS_CALL_USR_ACTION_SPACE
+    action_space_text: str = UITARS_NORMAL_ACTION_SPACE
 
     # ─── Per-subclass vision / parsing knobs ─────────────────────────────────
     # ``_linear_resize_image`` reads ``min_pixels`` / ``max_pixels`` (UI-TARS &

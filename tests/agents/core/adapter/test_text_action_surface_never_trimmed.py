@@ -46,8 +46,10 @@ from lite.agents.models.ui_tars.action_space import (
     GROUNDING_MOBILE_ACTION_SPACE,
 )
 from lite.agents.models.ui_tars.adapter import (
-    UITARS_CALL_USR_ACTION_SPACE,
     UITARS_MOBILE_ACTION_SPACE,
+)
+from lite.agents.models.ui_tars.adapter import (
+    UITARS_NORMAL_ACTION_SPACE as UITARS_DESKTOP_ACTION_SPACE,
 )
 from lite.agents.models.ui_tars_15_v1.action_space import (
     GROUNDING_DESKTOP_ACTION_SPACE as V1_GROUNDING_DESKTOP_ACTION_SPACE,
@@ -86,7 +88,7 @@ class TextSurface:
 TEXT_SURFACES: tuple[TextSurface, ...] = (
     TextSurface(
         r"ui_tars@(desktop|browser)@use",
-        UITARS_CALL_USR_ACTION_SPACE,
+        UITARS_DESKTOP_ACTION_SPACE,
         "substituted into USE_USER_PROMPT's {action_space} slot by render_step",
     ),
     TextSurface(
@@ -281,7 +283,12 @@ def test_text_surface_is_byte_identical_across_extras_and_valid_actions(
 #: Each is checked in the strictest state an env can produce — no extra tool
 #: advertised and ``valid_actions=[]`` — which is where both gates bit hardest.
 ROWS_THE_GATES_USED_TO_DELETE: dict[str, tuple[str, ...]] = {
-    r"ui_tars@(desktop|browser)@use": ("finished()", "call_user()", "wait()", "hotkey(key='')"),
+    r"ui_tars@(desktop|browser)@use": (
+        "finished(content='xxx')",
+        "call_user()",
+        "wait()",
+        "hotkey(key='')",
+    ),
     "ui_tars@mobile@use": ("finished(content='')", "press_home()", "press_back()"),
     r"ui_tars@(desktop|browser)@grounding\.point": (
         "click(start_box='<|box_start|>(x1,y1)<|box_end|>')",
