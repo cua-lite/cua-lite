@@ -5,8 +5,11 @@ Point-based action space matching the original UI-TARS-7B-DPO model format.
 Uses start_box/end_box coordinate parameters in normalized [0, 1000] range.
 
 Key differences from ui_tars_15_v1:
-- Desktop: finished() has no content parameter, includes call_user() action
 - Mobile: finished(content=''), long_press, press_home, press_back, scroll with end_box
+
+The desktop/browser finish tools match ui_tars_15_v1: ``finished(content='xxx')``
+answers (canonical ``response``), bare ``finished()`` ends (``terminate``), and
+``call_user()`` gives up.
 
 Usage:
     from lite.agents.models.ui_tars.action_space import UITarsDesktopActionSpace, UITarsMobileActionSpace
@@ -231,10 +234,10 @@ class UITarsDesktopActionSpace(BaseActionSpace, key=r"ui_tars@(desktop|browser)"
         return make_tool_call("wait")
 
     @staticmethod
-    @tool()
-    def finished() -> dict[str, Any]:
-        """Finish the current task."""
-        return make_tool_call("finished")
+    @tool(content="Answer or final output text. Use escape characters as needed.")
+    def finished(content: str | None = None) -> dict[str, Any]:
+        """Finish the current task, optionally providing a final answer."""
+        return make_tool_call("finished", {"content": content})
 
     @staticmethod
     @tool()
@@ -262,11 +265,12 @@ class UITarsDesktopActionSpace(BaseActionSpace, key=r"ui_tars@(desktop|browser)"
         "scroll": ["scroll"],
         "wait": ["wait"],
     }
-    #: The ORIGINAL desktop ``finished()`` takes NO ``content`` argument, so it
-    #: parses to ``terminate`` either way and DISCARDS any answer text — unlike
-    #: the 1.5 desktop / mobile grammars, where it also spells ``response``.
+    #: Same as the 1.5 desktop grammar: ``finished(content="x")`` parses to
+    #: ``response`` and bare ``finished()`` to ``terminate``, so ``finished``
+    #: must survive whenever EITHER is active. ``call_user`` only ever parses
+    #: to ``terminate``.
     UI_TARS_PROVIDER_FLAT_TOOL_NAME_TO_EXTRA_TOOL_NAMES = {
-        "finished": frozenset({"terminate"}),
+        "finished": frozenset({"response", "terminate"}),
         "call_user": frozenset({"terminate"}),
     }
 
@@ -332,11 +336,7 @@ class UITarsDesktopActionSpace(BaseActionSpace, key=r"ui_tars@(desktop|browser)"
             return [UITarsDesktopActionSpace.finished()["function"]]
 
         elif name == "response":
-            # UI-TARS desktop ``finished()`` takes NO ``content`` argument (only
-            # the mobile grammar has ``finished(content=...)``), so rendering
-            # ``response`` here would DISCARD the answer text irrecoverably —
-            # ``finished`` parses back to ``terminate``. Fail loudly instead.
-            raise ValueError("UI-TARS desktop cannot render canonical tool 'response'")
+            return [UITarsDesktopActionSpace.finished(content=args.get("text", ""))["function"]]
 
         else:
             # Canonical Lite names that this grammar cannot spell must fail
@@ -418,6 +418,9 @@ class UITarsDesktopActionSpace(BaseActionSpace, key=r"ui_tars@(desktop|browser)"
             return [LiteDesktopActionSpace.wait(duration=5)]
 
         elif name == "finished":
+            content = args.get("content")
+            if content:
+                return [LiteFinishToolSet.response(text=content)]
             return [LiteFinishToolSet.terminate(status="success")]
 
         elif name == "call_user":

@@ -495,7 +495,7 @@ class TestValidActions:
         """
         block = self._action_space_block(valid_actions=valid_actions)
         assert block == self._action_space_block()
-        assert "finished()" in block
+        assert "finished(content='xxx')" in block
         assert "call_user()" in block
 
     def test_gate_leaves_the_whole_user_prompt_byte_identical(self):
@@ -528,7 +528,7 @@ class TestValidActions:
             extra_tool_schemas=[LiteFinishToolSet.get_tool_schema(name) for name in finish_tools],
         )
         assert block == self._action_space_block()
-        assert "finished()" in block
+        assert "finished(content='xxx')" in block
         assert "call_user()" in block
 
 

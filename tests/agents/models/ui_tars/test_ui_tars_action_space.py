@@ -207,50 +207,21 @@ class TestToolCallConversion:
         with pytest.raises(ValueError, match="cannot render canonical tool 'mouse_move'"):
             self.space.convert_tool_calls_to_agent(tc)
 
-    def test_response_render_fails_loudly(self) -> None:
-        """UI-TARS desktop ``finished()`` has no lossless answer-text channel."""
-        call = make_tool_call("response", {"text": "42"})
-        with pytest.raises(
-            ValueError, match=r"^UI-TARS desktop cannot render canonical tool 'response'$"
-        ):
-            UITarsDesktopActionSpace().convert_tool_calls_to_agent([call])
-
-        adapter = agent_adapter_for(
-            "ui_tars@desktop@use",
-            "desktop",
-            extra_tool_schemas=[RESPONSE_SCHEMA],
-        )
-        message = {"role": "assistant", "content": [], "tool_calls": [call]}
-        with pytest.raises(
-            ValueError, match=r"^UI-TARS desktop cannot render canonical tool 'response'$"
-        ):
-            adapter.convert_message_to_agent(message)
-
-    def test_desktop_never_silently_discards_answer_text(self) -> None:
-        """Rendering ``response(text=...)`` either preserves the answer or raises."""
+    def test_response_to_finished_with_content(self) -> None:
+        """CUA-lite ``response`` → ``finished(content=...)``, the answer preserved."""
         answer = "the-answer-is-42"
         call = make_tool_call("response", {"text": answer})
-        message = {"role": "assistant", "content": [], "tool_calls": [call]}
-
-        space = UITarsDesktopActionSpace()
-        try:
-            rendered = space.convert_tool_calls_to_agent([call])
-        except ValueError as exc:
-            assert "cannot render canonical tool 'response'" in str(exc)
-        else:  # pragma: no cover - only reachable if the raise is ever removed
-            assert answer in json.dumps(rendered), rendered
+        result = UITarsDesktopActionSpace().convert_tool_calls_to_agent([call])
+        assert result == [{"name": "finished", "arguments": {"content": answer}}]
 
         adapter = agent_adapter_for(
             "ui_tars@desktop@use",
             "desktop",
             extra_tool_schemas=[RESPONSE_SCHEMA],
         )
-        try:
-            agent_message = adapter.convert_message_to_agent(message)
-        except ValueError as exc:
-            assert "cannot render canonical tool 'response'" in str(exc)
-        else:  # pragma: no cover - only reachable if the raise is ever removed
-            assert answer in json.dumps(agent_message), agent_message
+        message = {"role": "assistant", "content": [], "tool_calls": [call]}
+        agent_message = adapter.convert_message_to_agent(message)
+        assert answer in json.dumps(agent_message), agent_message
 
         mobile = UITarsMobileActionSpace().convert_tool_calls_to_agent([call])
         assert answer in json.dumps(mobile), mobile
@@ -317,6 +288,13 @@ class TestToolCallConversion:
         result = self.space.convert_tool_calls_from_agent(tc)
         assert tool_call_name(result[0]) == "terminate"
         assert tool_call_arguments(result[0])["status"] == "success"
+
+    def test_finished_with_content_from_agent(self):
+        """``finished(content=...)`` → CUA-lite ``response`` carrying the answer."""
+        tc = [{"name": "finished", "arguments": {"content": "result"}}]
+        result = self.space.convert_tool_calls_from_agent(tc)
+        assert tool_call_name(result[0]) == "response"
+        assert tool_call_arguments(result[0])["text"] == "result"
 
     def test_call_user_from_agent(self):
         tc = [{"name": "call_user", "arguments": {}}]

@@ -104,8 +104,6 @@ NO_ANSWER_CHANNEL_ADAPTER_PREFIXES = (
     "qwen2_5_vl@",
     "fara@",
     "evocua@",
-    "ui_tars@desktop",
-    "ui_tars@browser",
 )
 
 RESPONSE_CALL = {
